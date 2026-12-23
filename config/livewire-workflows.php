@@ -11,7 +11,7 @@ return [
     | Supported: "null", "session", "eloquent"
     |
     | - null: No persistence (stateless)
-    | - session: Store in Laravel session (deprecated)
+    | - session: Store in the browser session (deprecated)
     | - eloquent: Store in database (recommended; requires migration)
     |
     */
@@ -22,11 +22,38 @@ return [
     | Middleware
     |--------------------------------------------------------------------------
     |
-    | Middleware applied to all workflow routes.
-    | You can add 'auth' here to protect all workflows.
+    | Middleware applied to all workflow routes by default.
+    | Individual workflows and steps can override this using the middleware()
+    | method or #[StepMiddleware] attribute.
     |
     */
     'middleware' => ['web'],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Middleware Precedence
+    |--------------------------------------------------------------------------
+    |
+    | How middleware should be combined when multiple levels are defined.
+    |
+    | Supported: "override", "merge"
+    |
+    | - override: Step middleware completely replaces workflow/global middleware
+    | - merge: Step, workflow, and global middleware are all combined
+    |
+    */
+    'middleware_precedence' => env('WORKFLOWS_MIDDLEWARE_PRECEDENCE', 'override'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Enforce Step Order
+    |--------------------------------------------------------------------------
+    |
+    | Redirect a step URL to the first unfinished earlier step, so users cannot
+    | jump ahead. Set to false to let every step URL load directly.
+    |
+    */
+    'enforce_step_order' => env('WORKFLOWS_ENFORCE_STEP_ORDER', true),
 
     /*
     |--------------------------------------------------------------------------
