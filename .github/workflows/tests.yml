@@ -1,0 +1,91 @@
+name: tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: SQLite, driver: sqlite }
+          - { name: MySQL 8, driver: mysql, port: 3306, mysql-image: 'mysql:8' }
+          - { name: PostgreSQL, driver: pgsql, port: 5432, pgsql-image: 'postgres:17' }
+
+    # A service with an empty image is not started. The credentials exist only inside this job.
+    services:
+      mysql:
+        image: ${{ matrix.mysql-image }}
+        env:
+          MYSQL_DATABASE: testbench
+          MYSQL_ROOT_PASSWORD: ci-only-password
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+      postgres:
+        image: ${{ matrix.pgsql-image }}
+        env:
+          POSTGRES_DB: testbench
+          POSTGRES_USER: root
+          POSTGRES_PASSWORD: ci-only-password
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd="pg_isready -h 127.0.0.1 -U root -d testbench"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+
+    env:
+      DB_CONNECTION: ${{ matrix.driver }}
+      DB_HOST: 127.0.0.1
+      DB_PORT: ${{ matrix.port }}
+      DB_DATABASE: ${{ matrix.driver == 'sqlite' && format('{0}/database/database.sqlite', github.workspace) || 'testbench' }}
+      DB_USERNAME: root
+      DB_PASSWORD: ci-only-password
+      EXPECTED_DB_DRIVER: ${{ matrix.driver }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, pdo_sqlite, pdo_mysql, pdo_pgsql
+          coverage: none
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: composer install --no-interaction --prefer-dist
+
+      # The job's DB_* variables take precedence over .env and phpunit.xml.
+      - name: Create the environment file
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Build assets
+        run: |
+          npm ci
+          npm run build
+
+      - name: Migrate and seed
+        run: |
+          if [ "$DB_CONNECTION" = sqlite ]; then touch "$DB_DATABASE"; fi
+          php artisan migrate --force
+          php artisan db:seed --force
+
+      - run: php artisan test
+
+      - run: php artisan workflows:audit
