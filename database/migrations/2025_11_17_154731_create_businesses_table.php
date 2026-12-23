@@ -17,6 +17,10 @@ return new class extends Migration
             $table->string('business_type');
             $table->timestamps();
         });
+
+        Schema::table('users', function (Blueprint $table) {
+            $table->foreign('business_id')->references('id')->on('businesses')->cascadeOnDelete();
+        });
     }
 
     /**
@@ -24,6 +28,10 @@ return new class extends Migration
      */
     public function down(): void
     {
+        Schema::table('users', function (Blueprint $table) {
+            $table->dropForeign(['business_id']);
+        });
+
         Schema::dropIfExists('businesses');
     }
 };

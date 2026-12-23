@@ -22,7 +22,8 @@ class SubscriptionNotSelectedGuard implements GuardContract
             ->forRequest($request)
             ->get('registration.subscription_id');
 
-        return Subscription::whereId($subscription_id)->exists();
+        // An untouched ID is saved as '', which an integer column rejects on PostgreSQL.
+        return filled($subscription_id) && Subscription::whereId($subscription_id)->exists();
     }
 
     /**

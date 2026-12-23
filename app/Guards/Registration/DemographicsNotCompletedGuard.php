@@ -24,7 +24,8 @@ class DemographicsNotCompletedGuard implements GuardContract
         $phone = $state->get('registration.phone');
         $email = $state->get('registration.email');
 
-        if ($age === null || $location === null || $phone === null || $email === null) {
+        // Untouched fields are saved as '', which an integer column rejects on PostgreSQL.
+        if (blank($age) || blank($location) || blank($phone) || blank($email)) {
             return false;
         }
 
